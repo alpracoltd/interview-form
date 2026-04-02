@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>オンライン面接受付</title>
+<base target="_top">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --black: #1a3557;
+    --dark: #1a3557;
+    --mid: #5a7a9a;
+    --light: #8aaac8;
+    --border: #d0dce8;
+    --bg: #f0f5fa;
+    --white: #ffffff;
+    --accent: #1a3557;
+    --error: #c0392b;
+    --radius: 8px;
+    --transition: 0.25s ease;
+  }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--black);
+    padding: 0 0 24px;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+  }
+
+  .header { background: #1a3557; padding: 14px 20px; text-align: center; }
+  .header-label { font-size: 10px; letter-spacing: 0.15em; color: var(--light); text-transform: uppercase; margin-bottom: 2px; }
+  .notice-toggle { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px auto 0; padding: 7px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: 20px; font-size: 11px; color: var(--mid); cursor: pointer; user-select: none; width: fit-content; transition: background var(--transition); }
+  .header-notice { display: none; margin-top: 10px; background: var(--bg); border-radius: var(--radius); padding: 12px 14px; font-size: 12px; color: var(--mid); line-height: 1.9; text-align: left; }
+  .header-notice.open { display: block; }
+  .header-notice strong { color: var(--black); font-weight: 500; }
+
+  .progress-wrap { background: var(--white); padding: 18px 24px 16px; border-bottom: 1px solid var(--border); }
+  .progress-steps { display: flex; align-items: center; justify-content: center; max-width: 320px; margin: 0 auto; }
+  .step-item { display: flex; flex-direction: column; align-items: center; gap: 5px; flex: 1; position: relative; }
+  .step-item:not(:last-child)::after { content: ''; position: absolute; top: 14px; left: calc(50% + 14px); width: calc(100% - 28px); height: 1px; background: var(--border); transition: background var(--transition); }
+  .step-item.done:not(:last-child)::after { background: var(--black); }
+  .step-circle { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--light); background: var(--white); transition: all var(--transition); position: relative; z-index: 1; }
+  .step-item.active .step-circle, .step-item.done .step-circle { background: var(--black); border-color: var(--black); color: var(--white); }
+  .step-label { font-size: 10px; color: var(--light); letter-spacing: 0.05em; transition: color var(--transition); }
+  .step-item.active .step-label, .step-item.done .step-label { color: var(--black); }
+
+  .container { max-width: 560px; margin: 0 auto; padding: 0 16px; }
+  .step-panel { display: none; animation: fadeUp 0.3s ease; }
+  .step-panel.active { display: block; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  .panel-heading { background: #1a3557; border-radius: var(--radius); padding: 12px 16px; margin: 20px 0 24px; }
+  .panel-heading h2 { font-size: 15px; font-weight: 700; letter-spacing: 0.05em; color: #ffffff; text-align: center; }
+  .panel-heading p { font-size: 12px; color: var(--mid); margin-top: 4px; line-height: 1.6; }
+
+  .field { margin-bottom: 24px; }
+  .field-label { font-size: 13px; font-weight: 500; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .badge-required { font-size: 10px; background: #e53935; color: var(--white); padding: 2px 6px; border-radius: 3px; letter-spacing: 0.05em; font-weight: 500; }
+  .badge-optional { font-size: 10px; background: var(--bg); color: var(--light); border: 1px solid var(--border); padding: 2px 6px; border-radius: 3px; }
+  .field-hint { font-size: 11px; color: var(--light); margin-bottom: 8px; line-height: 1.6; }
+
+  input[type="text"], input[type="email"], input[type="tel"], input[type="date"], select, textarea {
+    width: 100%; padding: 13px 14px; border: 1.5px solid var(--border); border-radius: var(--radius);
+    font-family: 'Noto Sans JP', sans-serif; font-size: 15px; color: var(--black); background: var(--white);
+    transition: border-color var(--transition), box-shadow var(--transition); -webkit-appearance: none; appearance: none; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--black); box-shadow: 0 0 0 3px rgba(17,17,17,0.08); }
+  input.error, select.error, textarea.error { border-color: var(--error); }
+  input::placeholder, textarea::placeholder { color: var(--border); }
+  textarea { resize: vertical; min-height: 100px; line-height: 1.6; }
+
+  .select-wrap { position: relative; }
+  .select-wrap::after { content: ''; position: absolute; right: 14px; top: 50%; transform: translateY(-50%); border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 6px solid var(--mid); pointer-events: none; }
+  .select-wrap select { padding-right: 36px; cursor: pointer; }
+
+  .radio-group { display: flex; gap: 10px; flex-wrap: wrap; }
+  .radio-group label { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border: 1.5px solid var(--border); border-radius: var(--radius); font-size: 14px; cursor: pointer; transition: all var(--transition); flex: 1; min-width: 100px; justify-content: center; background: var(--white); }
+  .radio-group input[type="radio"] { width: 16px; height: 16px; min-width: 16px; accent-color: var(--black); cursor: pointer; padding: 0; border: none; box-shadow: none; }
+  .radio-selected { border-color: var(--black) !important; background: var(--black) !important; color: var(--white) !important; }
+
+  .schedule-item { background: var(--white); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 12px; margin-bottom: 12px; }
+  .schedule-row { display: flex; flex-direction: column; gap: 8px; }
+  .schedule-row input[type="date"] { font-size: 14px; height: 48px; padding: 0 12px; width: 100%; }
+  .schedule-time-wrap { display: grid; grid-template-columns: 1fr auto 1fr auto; align-items: center; gap: 4px; }
+  .schedule-row .select-wrap select { font-size: 13px; height: 44px; padding: 0 24px 0 8px; }
+  .schedule-row .select-wrap::after { right: 7px; }
+
+  .file-upload { position: relative; border: 1.5px dashed var(--border); border-radius: var(--radius); padding: 8px 12px; text-align: center; cursor: pointer; background: var(--white); }
+  .file-upload input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; padding: 0; border: none; box-shadow: none; }
+  .file-upload-icon { font-size: 16px; margin-bottom: 2px; color: var(--light); }
+  .file-upload-text { font-size: 13px; color: var(--mid); }
+  .file-upload-hint { font-size: 11px; color: var(--light); margin-top: 4px; }
+  .file-name { font-size: 12px; color: var(--black); margin-top: 8px; font-weight: 500; display: none; }
+
+  .conditional-field { display: none; margin-top: 16px; padding: 16px; background: var(--bg); border-radius: var(--radius); border: 1px solid var(--border); }
+  .conditional-field.visible { display: block; animation: fadeUp 0.2s ease; }
+
+  .error-msg { font-size: 11px; color: var(--error); margin-top: 6px; display: none; }
+  .error-msg.visible { display: block; }
+
+  .btn-wrap { margin-top: 12px; display: flex; gap: 10px; flex-direction: row; }
+  .btn-primary { flex: 1; padding: 16px; background: var(--black); color: var(--white); border: none; border-radius: var(--radius); font-family: 'Noto Sans JP', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 0.08em; cursor: pointer; -webkit-appearance: none; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+  .btn-secondary { flex: 1; padding: 14px; background: transparent; color: var(--mid); border: 1.5px solid var(--border); border-radius: var(--radius); font-family: 'Noto Sans JP', sans-serif; font-size: 14px; cursor: pointer; -webkit-appearance: none; }
+
+  .complete-screen { display: none; text-align: center; padding: 60px 16px; }
+  .complete-screen.active { display: block; }
+  .complete-icon { width: 64px; height: 64px; border-radius: 50%; background: var(--black); color: var(--white); font-size: 28px; display: flex; align-items: center; justify-content: center; margin: 0 auto 24px; }
+  .complete-title { font-size: 20px; font-weight: 700; margin-bottom: 12px; }
+  .divider { height: 1px; background: var(--border); margin: 24px 0; }
+
+  /* 送信中オーバーレイ */
+  .loading-overlay { display: none; position: fixed; inset: 0; background: rgba(26,53,87,0.55); z-index: 9999; align-items: center; justify-content: center; flex-direction: column; gap: 16px; }
+  .loading-overlay.visible { display: flex; }
+  .loading-spinner { width: 44px; height: 44px; border: 3px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; }
+  .loading-text { color: #fff; font-size: 14px; font-weight: 500; letter-spacing: 0.08em; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- 送信中オーバーレイ -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">送信中... しばらくお待ちください</div>
+</div>
+
+<div class="header" style="background:#1a3557;border-bottom:none;">
+  <div style="margin:8px 0 10px;">
+    <span style="font-size:19px;font-weight:700;letter-spacing:0.14em;color:#fff;">オンライン面接受付</span>
+  </div>
+  <div style="display:inline-block;background:rgba(255,255,255,0.15);color:#fff;font-size:11px;font-weight:500;padding:4px 14px;border-radius:20px;border:1px solid rgba(255,255,255,0.3);">所要時間：約3分（3ステップで簡単入力）</div>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress-steps">
+    <div class="step-item active" id="prog-1"><div class="step-circle">1</div><div class="step-label" style="text-align:center;">面接希望</div></div>
+    <div class="step-item" id="prog-2"><div class="step-circle">2</div><div class="step-label" style="text-align:center;">基本情報</div></div>
+    <div class="step-item" id="prog-3"><div class="step-circle">3</div><div class="step-label" style="text-align:center;">備考確認</div></div>
+  </div>
+</div>
+
+<div id="noticeArea" style="background:var(--white);border-bottom:1px solid var(--border);padding:12px 20px;">
+  <div class="header-notice open">
+    <strong>・面接対応：月曜〜金曜（10:00〜20:00）</strong><br>
+    <strong>・土曜日/日曜日/祝日は休業日となります</strong><br>
+    <strong>・面接時間は（約60分）を予定しております</strong><br>
+    <div style="text-align:center;font-size:12px;line-height:1.8;"><u>日程は可能な限り幅広く入力ください。</u><br><u>よりスムーズに面接日程が決定いたします。</u></div>
+    <div style="text-align:center;font-size:12px;color:var(--mid);margin-top:6px;"><strong>（ 3月26日以降受付中 ）</strong></div>
+  </div>
+</div>
+
+<div class="container">
+  <form id="mainForm" novalidate>
+
+    <!-- STEP 1 -->
+    <div class="step-panel active" id="step-1">
+      <div class="panel-heading"><h2>面接希望日程</h2></div>
+
+      <div class="field">
+        <div class="field-label">・希望日程（第1希望）<span class="badge-required">必須</span></div>
+        <div class="error-msg" id="err-date1">希望日程（第1希望）を入力してください</div>
+        <div class="schedule-item"><div class="schedule-row">
+          <input type="date" id="date1" min="2026-03-26" onchange="checkDateMin(this,'err-date1')">
+          <div class="schedule-time-wrap">
+            <div class="select-wrap"><select id="time1-start" onchange="filterEndTimes('time1-start','time1-end','err-date1')"><option value="">時間帯</option><option>10:00</option><option>11:00</option><option>12:00</option><option>13:00</option><option>14:00</option><option>15:00</option><option>16:00</option><option>17:00</option><option>18:00</option><option>19:00</option></select></div>
+            <span style="font-size:12px;color:var(--mid);white-space:nowrap;">〜</span>
+            <div class="select-wrap"><select id="time1-end" onchange="checkTimeRange('time1-start','time1-end','err-date1')"><option value="">時間帯</option><option>11:00</option><option>12:00</option><option>13:00</option><option>14:00</option><option>15:00</option><option>16:00</option><option>17:00</option><option>18:00</option><option>19:00</option><option>20:00</option></select></div>
+            <span style="font-size:12px;color:var(--mid);white-space:nowrap;">の間</span>
+          </div>
+        </div></div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">・希望日程（第2希望）<span class="badge-required">必須</span></div>
+        <div class="error-msg" id="err-date2">希望日程（第2希望）を入力してください</div>
+        <div class="schedule-item"><div class="schedule-row">
+          <input type="date" id="date2" min="2026-03-26" onchange="checkDateMin(this,'err-date2')">
+          <div class="schedule-time-wrap">
+            <div class="select-wrap"><select id="time2-start" onchange="filterEndTimes('time2-start','time2-end','err-date2')"><option value="">時間帯</option><option>10:00</option><option>11:00</option><option>12:00</option><option>13:00</option><option>14:00</option><option>15:00</option><option>16:00</option><option>17:00</option><option>18:00</option><option>19:00</option></select></div>
+            <span style="font-size:12px;color:var(--mid);white-space:nowrap;">〜</span>
+            <div class="select-wrap"><select id="time2-end" onchange="checkTimeRange('time2-start','time2-end','err-date2')"><option value="">時間帯</option><option>11:00</option><option>12:00</option><option>13:00</option><option>14:00</option><option>15:00</option><option>16:00</option><option>17:00</option><option>18:00</option><option>19:00</option><option>20:00</option></select></div>
+            <span style="font-size:12px;color:var(--mid);white-space:nowrap;">の間</span>
+          </div>
+        </div></div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">・希望日程（第3希望）<span class="badge-required">必須</span></div>
+        <div class="error-msg" id="err-date3">希望日程（第3希望）を入力してください</div>
+        <div class="schedule-item"><div class="schedule-row">
+          <input type="date" id="date3" min="2026-03-26" onchange="checkDateMin(this,'err-date3')">
+          <div class="schedule-time-wrap">
+            <div class="select-wrap"><select id="time3-start" onchange="filterEndTimes('time3-start','time3-end','err-date3')"><option value="">時間帯</option><option>10:00</option><option>11:00</option><option>12:00</option><option>13:00</option><option>14:00</option><option>15:00</option><option>16:00</option><option>17:00</option><option>18:00</option><option>19:00</option></select></div>
+            <span style="font-size:12px;color:var(--mid);white-space:nowrap;">〜</span>
+            <div class="select-wrap"><select id="time3-end" onchange="checkTimeRange('time3-start','time3-end','err-date3')"><option value="">時間帯</option><option>11:00</option><option>12:00</option><option>13:00</option><option>14:00</option><option>15:00</option><option>16:00</option><option>17:00</option><option>18:00</option><option>19:00</option><option>20:00</option></select></div>
+            <span style="font-size:12px;color:var(--mid);white-space:nowrap;">の間</span>
+          </div>
+        </div></div>
+      </div>
+
+      <div class="btn-wrap"><button type="button" class="btn-primary" onclick="nextStep(1)">次へ　→</button></div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="step-panel" id="step-2">
+      <div class="panel-heading"><h2>基本情報</h2></div>
+
+      <div class="field">
+        <div class="field-label">・氏名 <span class="badge-required">必須</span><span style="font-size:11px;color:var(--mid);font-weight:400;">※スペース不要</span></div>
+        <div class="error-msg" id="err-name">氏名を入力してください</div>
+        <input type="text" id="name" placeholder="山田太郎" autocomplete="name" oninput="checkSpace(this,'err-name','スペースが含まれています')" onblur="if(!this.value.trim()){setFieldError(this,'err-name',true);document.getElementById('err-name').textContent='氏名を入力してください';}">
+      </div>
+
+      <div class="field">
+        <div class="field-label">・カナ <span class="badge-required">必須</span><span style="font-size:11px;color:var(--mid);font-weight:400;">※スペース不要</span></div>
+        <div class="error-msg" id="err-kana">カナを入力してください</div>
+        <input type="text" id="kana" placeholder="ヤマダタロウ" autocomplete="off" oninput="checkKana(this)" onblur="checkKana(this);if(!this.value.trim()){setFieldError(this,'err-kana',true);document.getElementById('err-kana').textContent='カナを入力してください';}">
+      </div>
+
+      <div class="field">
+        <div class="field-label">・性別 <span class="badge-required">必須</span></div>
+        <div class="error-msg" id="err-gender">性別を選択してください</div>
+        <div class="radio-group" id="gender-group" style="flex-direction:row;">
+          <label id="label-male" onclick="selectRadio('gender','male','gender-group')"><input type="radio" name="gender" value="男性"> <span>男性</span></label>
+          <label id="label-female" onclick="selectRadio('gender','female','gender-group')"><input type="radio" name="gender" value="女性"> <span>女性</span></label>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">・年齢 <span class="badge-required">必須</span></div>
+        <div class="error-msg" id="err-age">年齢を選択してください</div>
+        <div class="select-wrap">
+          <select id="age" onchange="setFieldError(this,'err-age',!this.value)">
+            <option value="">選択してください</option>
+            <option>16歳</option><option>17歳</option><option>18歳</option><option>19歳</option><option>20歳</option><option>21歳</option><option>22歳</option><option>23歳</option><option>24歳</option><option>25歳</option><option>26歳</option><option>27歳</option><option>28歳</option><option>29歳</option><option>30歳</option><option>31歳</option><option>32歳</option><option>33歳</option><option>34歳</option><option>35歳</option><option>36歳</option><option>37歳</option><option>38歳</option><option>39歳</option><option>40歳</option><option>41歳</option><option>42歳</option><option>43歳</option><option>44歳</option><option>45歳</option><option>46歳</option><option>47歳</option><option>48歳</option><option>49歳</option><option>50歳</option><option>51歳</option><option>52歳</option><option>53歳</option><option>54歳</option><option>55歳</option><option>56歳</option><option>57歳</option><option>58歳</option><option>59歳</option><option>60歳</option><option>61歳</option><option>62歳</option><option>63歳</option><option>64歳</option><option>65歳</option><option>66歳</option><option>67歳</option><option>68歳</option><option>69歳</option><option>70歳</option><option>71歳</option><option>72歳</option><option>73歳</option><option>74歳</option><option>75歳</option><option>76歳</option><option>77歳</option><option>78歳</option><option>79歳</option><option>80歳</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">・都道府県 <span class="badge-required">必須</span></div>
+        <div class="error-msg" id="err-pref">都道府県を選択してください</div>
+        <div class="select-wrap">
+          <select id="pref" onchange="setFieldError(this,'err-pref',!this.value)">
+            <option value="">選択してください</option>
+            <option>北海道</option><option>青森県</option><option>岩手県</option><option>宮城県</option><option>秋田県</option><option>山形県</option><option>福島県</option><option>茨城県</option><option>栃木県</option><option>群馬県</option><option>埼玉県</option><option>千葉県</option><option>東京都</option><option>神奈川県</option><option>新潟県</option><option>富山県</option><option>石川県</option><option>福井県</option><option>山梨県</option><option>長野県</option><option>岐阜県</option><option>静岡県</option><option>愛知県</option><option>三重県</option><option>滋賀県</option><option>京都府</option><option>大阪府</option><option>兵庫県</option><option>奈良県</option><option>和歌山県</option><option>鳥取県</option><option>島根県</option><option>岡山県</option><option>広島県</option><option>山口県</option><option>徳島県</option><option>香川県</option><option>愛媛県</option><option>高知県</option><option>福岡県</option><option>佐賀県</option><option>長崎県</option><option>熊本県</option><option>大分県</option><option>宮崎県</option><option>鹿児島県</option><option>沖縄県</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">・最終学歴 <span class="badge-required">必須</span><span style="font-size:11px;color:var(--mid);font-weight:400;">※在学中も選択可</span></div>
+        <div class="error-msg" id="err-edu">最終学歴を選択してください</div>
+        <div class="select-wrap">
+          <select id="edu" onchange="setFieldError(this,'err-edu',!this.value)">
+            <option value="">選択してください</option>
+            <option>中学卒業</option><option>高校卒業</option><option>専門卒業</option><option>短大卒業</option><option>大学卒業</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">・電話番号 <span class="badge-required">必須</span><span style="font-size:11px;color:var(--mid);font-weight:400;">※ハイフン不要</span></div>
+        <div class="error-msg" id="err-tel">電話番号を入力してください</div>
+        <input type="tel" id="tel" placeholder="09012345678" autocomplete="tel" maxlength="11" oninput="checkTel(this)" onblur="checkTel(this);if(!this.value.trim()){setFieldError(this,'err-tel',true);document.getElementById('err-tel').textContent='電話番号を入力してください';}">
+      </div>
+
+      <div class="field">
+        <div class="field-label">・メールアドレス <span class="badge-required">必須</span></div>
+        <div class="error-msg" id="err-email">正しいメールアドレスを入力してください</div>
+        <input type="email" id="email" placeholder="mail@example.com" autocomplete="email" oninput="checkEmail(this)" onblur="checkEmail(this)">
+      </div>
+
+      <div class="field">
+        <div class="field-label">・転居予定 <span class="badge-required">必須</span><span style="font-size:11px;color:var(--mid);font-weight:400;">※3ヶ月以内の転居</span></div>
+        <div class="error-msg" id="err-move">転居予定を選択してください</div>
+        <div class="radio-group" id="move-group" style="flex-direction:row;">
+          <label id="label-move-yes" onclick="selectRadio('move','yes','move-group')"><input type="radio" name="move" value="あり"> <span>あり</span></label>
+          <label id="label-move-no" onclick="selectRadio('move','no','move-group')"><input type="radio" name="move" value="なし"> <span>なし</span></label>
+        </div>
+      </div>
+
+      <div class="btn-wrap">
+        <button type="button" class="btn-secondary" onclick="prevStep(2)">← 戻る</button>
+        <button type="button" class="btn-primary" onclick="nextStep(2)">次へ　→</button>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="step-panel" id="step-3">
+      <div class="panel-heading">
+        <h2>備考確認</h2>
+        <p style="text-align:center;color:#ffffff;">書類の用意がある場合はご提出ください</p>
+      </div>
+
+      <div class="field">
+        <div class="field-label">・履歴書 <span class="badge-optional">任意</span></div>
+        <div class="file-upload"><input type="file" id="resume" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange="showFileName('resume','resume-name')"><div class="file-upload-icon">📄</div><div class="file-upload-text">タップしてファイルを選択</div><div class="file-upload-hint">PDF・Word・画像（20MB以内）</div><div class="file-name" id="resume-name"></div></div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">・職務経歴書 <span class="badge-optional">任意</span></div>
+        <div class="file-upload"><input type="file" id="career" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange="showFileName('career','career-name')"><div class="file-upload-icon">📋</div><div class="file-upload-text">タップしてファイルを選択</div><div class="file-upload-hint">PDF・Word・画像（20MB以内）</div><div class="file-name" id="career-name"></div></div>
+      </div>
+
+      <div style="height:1px;background:var(--border);margin:24px 0;"></div>
+
+      <div class="field">
+        <div class="field-label">・配慮事項の該当 <span class="badge-required">必須</span></div>
+        <div class="field-hint" style="margin-bottom:4px;color:var(--black);text-align:center;"><u>該当する方は「該当あり」を選択し詳細をご記入ください</u></div>
+        <div style="background:var(--bg);border-radius:var(--radius);padding:10px 16px;margin-bottom:12px;">
+          <ul style="font-size:12px;color:var(--black);line-height:1.9;padding-left:14px;margin-top:0;">
+            <li>心身共に通院や服用のお薬がある方</li>
+            <li>育児介護等で就業に配慮が必要な方</li>
+            <li>お体に刺青やタトゥーなどがある方</li>
+            <li>就業時に配慮が必要な事情がある方</li>
+          </ul>
+        </div>
+        <div class="radio-group" id="care-group" style="flex-direction:row;">
+          <label id="label-care-yes" onclick="selectRadio('care','yes','care-group');toggleCareDetail('yes')"><input type="radio" name="care" value="該当あり"> <span>該当あり</span></label>
+          <label id="label-care-no" onclick="selectRadio('care','no','care-group');toggleCareDetail('no')"><input type="radio" name="care" value="該当なし"> <span>該当なし</span></label>
+        </div>
+        <div class="error-msg" id="err-care">選択してください</div>
+        <div class="conditional-field" id="care-detail-wrap">
+          <div class="field-label" style="margin-bottom:8px;">配慮事項の詳細 <span class="badge-required">必須</span></div>
+          <textarea id="care-detail" placeholder="詳細をご記入ください"></textarea>
+          <div class="error-msg" id="err-care-detail">詳細を入力してください</div>
+        </div>
+      </div>
+
+      <div style="height:1px;background:var(--border);margin:16px 0;"></div>
+      <div style="margin-top:10px;text-align:center;">
+        <a href="https://sites.google.com/view/pvpcbfeqhio/%E3%83%9B%E3%83%BC%E3%83%A0" target="_blank" style="color:var(--mid);font-size:10px;text-decoration:underline;">個人情報の取り扱いについて</a>
+      </div>
+
+      <div class="btn-wrap">
+        <button type="button" class="btn-secondary" onclick="prevStep(3)">← 戻る</button>
+        <button type="button" class="btn-primary" id="submitBtn" onclick="submitForm()">面接申込</button>
+      </div>
+    </div>
+
+  </form>
+
+  <!-- 送信済み画面 -->
+  <div id="already-submitted" style="display:none;text-align:center;padding:60px 16px;">
+    <div style="width:64px;height:64px;border-radius:50%;background:var(--black);color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;margin:0 auto 24px;">✓</div>
+    <div style="font-size:18px;font-weight:700;color:var(--black);margin-bottom:12px;">すでに送信済みです</div>
+    <div style="font-size:13px;color:var(--mid);line-height:1.8;">このフォームはすでに送信されています。<br>担当者よりご連絡をお待ちください。<br><br>ご不明な点は下記までお問い合わせください。<br><strong style="color:var(--black);">TEL：03-6823-7196</strong></div>
+  </div>
+
+  <!-- 完了画面 -->
+  <div class="complete-screen" id="complete">
+    <div style="text-align:center;margin-bottom:24px;">
+      <div class="complete-icon">✓</div>
+      <div class="complete-title">【オンライン面接受付 完了】</div>
+      <div style="font-size:14px;color:var(--mid);margin-top:8px;">ご回答いただきありがとうございました</div>
+    </div>
+    <div style="height:1px;background:var(--border);margin:0 0 16px;"></div>
+    <div style="text-align:center;margin-bottom:16px;">
+      <div style="font-size:17px;font-weight:700;color:var(--black);">ー 今後のご案内に関して ー</div>
+      <div style="font-size:13px;color:var(--mid);margin-top:4px;">（ご確認をお願いいたします）</div>
+    </div>
+    <div style="background:var(--bg);border-radius:var(--radius);border:1px solid var(--border);padding:20px 16px;margin:0 -16px;">
+      <div style="font-size:12px;color:var(--black);line-height:2;text-align:left;">
+        ご提出をいただきました情報を確認後、<br>
+        弊社2営業日以内に簡易選考を実施いたします。<br>
+        <div style="text-align:center;font-weight:600;margin:8px 0 4px;">ー 簡易選考後の流れに関しまして ー</div>
+        ＜通過した場合＞<br>
+        提出をいただきました希望日程に合わせて、<br>
+        面接に関する詳細なご案内を送付いたします。<br><br>
+        ＜お見送りの場合＞<br>
+        弊社からの連絡は差し控えております。<br>
+        あらかじめご了承いただけますと幸いです。
+      </div>
+    </div>
+    <div style="margin-top:20px;text-align:center;font-size:12px;color:var(--mid);">
+      ご不明な点は下記までお問い合わせください。<br>
+      <strong style="color:var(--black);">TEL：03-6823-7196</strong>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ★ デプロイ後にここを更新してください
+  const GAS_URL = 'https://script.google.com/macros/s/AKfycbyrfioDd5UKFBfb4clFKiRl8pxg2mNnarqGpgDMEqCEwZ__8YK-TqTrWzL_XzjPqlkhjQ/exec';
+
+  const ALL_END_TIMES = ['11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00'];
+  function filterEndTimes(sId,eId,errId){const sv=document.getElementById(sId).value;const es=document.getElementById(eId);const cur=es.value;es.innerHTML='<option value="">時間帯</option>';ALL_END_TIMES.forEach(t=>{if(!sv||t>sv){const o=document.createElement('option');o.value=t;o.textContent=t;if(t===cur&&t>sv)o.selected=true;es.appendChild(o);}});if(sv&&cur&&cur<=sv)es.value='';es.classList.remove('error');hideError(errId);checkTimeRange(sId,eId,errId);}
+  function checkTimeRange(sId,eId,errId){const s=document.getElementById(sId).value,e=document.getElementById(eId).value;if(!s||!e)return;if(e<=s){document.getElementById(eId).classList.add('error');const m=document.getElementById(errId);m.textContent='終了時刻は開始時刻より後を選択してください';m.classList.add('visible');}else{document.getElementById(eId).classList.remove('error');document.getElementById(errId).classList.remove('visible');}}
+  function checkEmail(input){const v=input.value;const e=document.getElementById('err-email');if(!v){input.classList.remove('error');e.classList.remove('visible');return;}if(/[　 ]/.test(v)){input.classList.add('error');e.textContent='スペースが含まれています';e.classList.add('visible');return;}if(/[^\x00-\x7F]/.test(v)){input.classList.add('error');e.textContent='全角文字が含まれています';e.classList.add('visible');return;}if(!v.includes('@')){input.classList.add('error');e.textContent='@が含まれていません';e.classList.add('visible');return;}const p=v.split('@');if(p.length===2&&!p[1].includes('.')){input.classList.add('error');e.textContent='ドメインに.が含まれていません（例：@gmail.com）';e.classList.add('visible');return;}input.classList.remove('error');e.classList.remove('visible');}
+  function checkTel(input){const v=input.value;const e=document.getElementById('err-tel');if(/[-－ー]/.test(v)){input.classList.add('error');e.textContent='ハイフンは不要です';e.classList.add('visible');return;}if(/[ 　]/.test(v)){input.classList.add('error');e.textContent='スペースが含まれています';e.classList.add('visible');return;}input.classList.remove('error');e.classList.remove('visible');}
+  function checkKana(input){const v=input.value;const e=document.getElementById('err-kana');if(!v){input.classList.remove('error');e.classList.remove('visible');return;}if(/[ 　]/.test(v)){input.classList.add('error');e.textContent='スペースが含まれています';e.classList.add('visible');return;}if(/[^ァ-ヶーｦ-ﾟ]/.test(v)){input.classList.add('error');e.textContent='カタカナで入力してください';e.classList.add('visible');return;}input.classList.remove('error');e.classList.remove('visible');}
+  function checkSpace(input,errId,msg){const e=document.getElementById(errId);if(/[ 　]/.test(input.value)){input.classList.add('error');e.textContent=msg;e.classList.add('visible');}else{input.classList.remove('error');e.classList.remove('visible');}}
+  function selectRadio(name,val,groupId){const group=document.getElementById(groupId);group.querySelectorAll('label').forEach(l=>l.classList.remove('radio-selected'));const map={gender:{male:'男性',female:'女性'},move:{yes:'あり',no:'なし'},care:{yes:'該当あり',no:'該当なし'}};const c=group.querySelector('input[value="'+map[name][val]+'"]');if(c)c.closest('label').classList.add('radio-selected');}
+  function toggleCareDetail(val){const w=document.getElementById('care-detail-wrap');if(val==='yes')w.classList.add('visible');else{w.classList.remove('visible');document.getElementById('care-detail').value='';}}
+  function showFileName(iId,nId){const f=document.getElementById(iId).files[0];const n=document.getElementById(nId);if(f){n.textContent='✓ '+f.name;n.style.display='block';}}
+  function showError(id){document.getElementById(id).classList.add('visible');}
+  function hideError(id){document.getElementById(id).classList.remove('visible');}
+  function setFieldError(el,errId,hasError){if(hasError){if(el)el.classList.add('error');showError(errId);}else{if(el)el.classList.remove('error');hideError(errId);}}
+  function updateProgress(current){for(let i=1;i<=3;i++){const item=document.getElementById('prog-'+i);item.classList.remove('active','done');if(i<current)item.classList.add('done');else if(i===current)item.classList.add('active');}const n=document.getElementById('noticeArea');if(n)n.style.display=current===1?'block':'none';}
+  const DATE_MIN = '2026-03-26';
+  function checkDateMin(input, errId) {
+    const v = input.value;
+    const em = document.getElementById(errId);
+    if (v && v < DATE_MIN) {
+      input.value = '';
+      input.classList.add('error');
+      em.textContent = '3月26日以降の日程を選択してください';
+      em.classList.add('visible');
+    } else if (v) {
+      input.classList.remove('error');
+      em.classList.remove('visible');
+    }
+  }
+  function validateStep1(){let ok=true;[['date1','time1-start','time1-end','err-date1'],['date2','time2-start','time2-end','err-date2'],['date3','time3-start','time3-end','err-date3']].forEach(([d,s,e,err])=>{const dv=document.getElementById(d).value,sv=document.getElementById(s).value,ev=document.getElementById(e).value;const em=document.getElementById(err);if(!dv||!sv||!ev){em.textContent='日程を入力してください';showError(err);ok=false;}else if(dv<DATE_MIN){document.getElementById(d).value='';em.textContent='3月26日以降の日程を選択してください';showError(err);ok=false;}else if(ev<=sv){em.textContent='終了時刻は開始時刻より後を選択してください';showError(err);ok=false;}else hideError(err);});return ok;}
+  function validateStep2(){let ok=true;const name=document.getElementById('name');setFieldError(name,'err-name',!name.value.trim());if(!name.value.trim())ok=false;const kana=document.getElementById('kana');setFieldError(kana,'err-kana',!kana.value.trim());if(!kana.value.trim())ok=false;const gender=document.querySelector('input[name="gender"]:checked');setFieldError(null,'err-gender',!gender);if(!gender)ok=false;const age=document.getElementById('age');setFieldError(age,'err-age',!age.value);if(!age.value)ok=false;const pref=document.getElementById('pref');setFieldError(pref,'err-pref',!pref.value);if(!pref.value)ok=false;const edu=document.getElementById('edu');setFieldError(edu,'err-edu',!edu.value);if(!edu.value)ok=false;const tel=document.getElementById('tel');const telOk=/^[0-9]{10,11}$/.test(tel.value.trim());setFieldError(tel,'err-tel',!telOk);if(!telOk)ok=false;const email=document.getElementById('email');const emailOk=/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());setFieldError(email,'err-email',!emailOk);if(!emailOk)ok=false;const move=document.querySelector('input[name="move"]:checked');setFieldError(null,'err-move',!move);if(!move)ok=false;return ok;}
+  function validateStep3(){let ok=true;const care=document.querySelector('input[name="care"]:checked');setFieldError(null,'err-care',!care);if(!care)ok=false;if(care&&care.value==='該当あり'){const d=document.getElementById('care-detail');setFieldError(d,'err-care-detail',!d.value.trim());if(!d.value.trim())ok=false;}else hideError('err-care-detail');return ok;}
+  // 現在のステップ番号をWixに送信（PC・スマホ共通）
+  var _currentStep = 1;
+  function notifyHeight() {
+    [50, 200, 500].forEach(function(delay) {
+      setTimeout(function() {
+        window.parent.postMessage({ type: 'step', step: _currentStep }, '*');
+        window.parent.postMessage(_currentStep, '*');
+      }, delay);
+    });
+  }
+  function nextStep(from){const valid=from===1?validateStep1():validateStep2();if(!valid){window.scrollTo({top:0,behavior:'smooth'});return;}document.getElementById('step-'+from).classList.remove('active');document.getElementById('step-'+(from+1)).classList.add('active');updateProgress(from+1);_currentStep=from+1;window.scrollTo({top:0,behavior:'smooth'});notifyHeight();}
+  function prevStep(from){document.getElementById('step-'+from).classList.remove('active');document.getElementById('step-'+(from-1)).classList.add('active');updateProgress(from-1);_currentStep=from-1;window.scrollTo({top:0,behavior:'smooth'});notifyHeight();}
+
+  // ファイルをBase64に変換するヘルパー
+  function fileToBase64(inputId) {
+    return new Promise((resolve) => {
+      const file = document.getElementById(inputId).files[0];
+      if (!file) { resolve({ data: '', name: '' }); return; }
+      const reader = new FileReader();
+      reader.onload = () => resolve({ data: reader.result.split(',')[1], name: file.name });
+      reader.onerror = () => resolve({ data: '', name: '' });
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function submitForm() {
+    if (!validateStep3()) return;
+
+    // ボタン・オーバーレイをローディング状態に
+    const btn = document.getElementById('submitBtn');
+    btn.disabled = true;
+    btn.textContent = '送信中...';
+    document.getElementById('loadingOverlay').classList.add('visible');
+
+    // ファイルをBase64に変換
+    const resume = await fileToBase64('resume');
+    const career = await fileToBase64('career');
+
+    const data = {
+      date1: document.getElementById('date1').value,
+      time1start: document.getElementById('time1-start').value,
+      time1end: document.getElementById('time1-end').value,
+      date2: document.getElementById('date2').value,
+      time2start: document.getElementById('time2-start').value,
+      time2end: document.getElementById('time2-end').value,
+      date3: document.getElementById('date3').value,
+      time3start: document.getElementById('time3-start').value,
+      time3end: document.getElementById('time3-end').value,
+      name: document.getElementById('name').value,
+      kana: document.getElementById('kana').value,
+      gender: document.querySelector('input[name="gender"]:checked')?.value || '',
+      age: document.getElementById('age').value,
+      pref: document.getElementById('pref').value,
+      edu: document.getElementById('edu').value,
+      tel: document.getElementById('tel').value,
+      email: document.getElementById('email').value,
+      move: document.querySelector('input[name="move"]:checked')?.value || '',
+      care: document.querySelector('input[name="care"]:checked')?.value || '',
+      careDetail: document.getElementById('care-detail').value,
+      resumeData: resume.data,
+      resumeName: resume.name,
+      careerData: career.data,
+      careerName: career.name
+    };
+
+    try {
+      await fetch(GAS_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
+    } catch (e) {
+      // no-corsモードのためエラーは無視（GAS側で正常処理される）
+    }
+
+    document.getElementById('loadingOverlay').classList.remove('visible');
+    document.getElementById('mainForm').style.display = 'none';
+    document.getElementById('complete').classList.add('active');
+    document.querySelector('.progress-wrap').style.display = 'none';
+    document.querySelector('.header').style.display = 'none';
+    document.getElementById('noticeArea').style.display = 'none';
+    localStorage.removeItem('formData');
+    localStorage.setItem('formSubmitted', 'true');
+    window._formDirty = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // localStorage
+  const SAVE_FIELDS=['date1','time1-start','time1-end','date2','time2-start','time2-end','date3','time3-start','time3-end','name','kana','age','pref','edu','tel','email','care-detail'];
+  const SAVE_RADIOS=['gender','move','care'];
+  function saveFormData(){const d={};SAVE_FIELDS.forEach(id=>{const el=document.getElementById(id);if(el)d[id]=el.value;});SAVE_RADIOS.forEach(name=>{const c=document.querySelector('input[name="'+name+'"]:checked');if(c)d['radio_'+name]=c.value;});localStorage.setItem('formData',JSON.stringify(d));}
+  function restoreFormData(){const saved=localStorage.getItem('formData');if(!saved)return;const d=JSON.parse(saved);SAVE_FIELDS.forEach(id=>{const el=document.getElementById(id);if(el&&d[id])el.value=d[id];});SAVE_RADIOS.forEach(name=>{const val=d['radio_'+name];if(!val)return;const input=document.querySelector('input[name="'+name+'"][value="'+val+'"]');if(input){input.checked=true;const g=document.getElementById(name+'-group');if(g){g.querySelectorAll('label').forEach(l=>l.classList.remove('radio-selected'));input.closest('label').classList.add('radio-selected');}if(name==='care')toggleCareDetail(val==='該当あり'?'yes':'no');}});['1','2','3'].forEach(n=>{const s=document.getElementById('time'+n+'-start');if(s&&s.value)filterEndTimes('time'+n+'-start','time'+n+'-end','err-date'+n);});}
+  window._formDirty=false;
+  document.addEventListener('input',()=>{window._formDirty=true;saveFormData();});
+  document.addEventListener('change',()=>{window._formDirty=true;saveFormData();});
+  window.addEventListener('beforeunload',e=>{if(window._formDirty){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('DOMContentLoaded',()=>{if(localStorage.getItem('formSubmitted')==='true'){document.getElementById('mainForm').style.display='none';document.querySelector('.progress-wrap').style.display='none';document.querySelector('.header').style.display='none';document.getElementById('noticeArea').style.display='none';document.getElementById('already-submitted').style.display='block';notifyHeight();return;}restoreFormData();notifyHeight();});
+</script>
+</body>
+</html>
